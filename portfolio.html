@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portfolio | Stride Shots</title>
+    <meta
+      name="description"
+      content="Browse the complete Stride Shots library across track and cross country with immersive full-screen gallery viewing."
+    />
+    <meta name="theme-color" content="#0a1a38" />
+    <meta property="og:title" content="Portfolio | Stride Shots" />
+    <meta
+      property="og:description"
+      content="All available Stride Shots frames in one filterable portfolio."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://strideshots.com/portfolio" />
+    <meta property="og:image" content="https://strideshots.com/assets/photos/Track/DSCF1284.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://strideshots.com/portfolio" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="assets/logos/stride-mark.svg" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Teko:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <div class="site-chrome" aria-hidden="true">
+      <div class="glow glow-one"></div>
+      <div class="glow glow-two"></div>
+      <div class="grid-overlay"></div>
+    </div>
+
+    <header class="site-header" id="site-header">
+      <nav class="nav container" aria-label="Primary">
+        <a class="brand" href="/">
+          <img src="assets/logos/stride-mark.svg" alt="Stride Shots logo" width="44" height="44" />
+          <span>Stride Shots</span>
+        </a>
+
+        <button
+          class="nav-toggle"
+          id="nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-links"
+          aria-label="Toggle navigation"
+        >
+          <span></span>
+          <span></span>
+        </button>
+
+        <div class="nav-links" id="nav-links">
+          <a href="/">Home</a>
+          <a href="/portfolio.html" aria-current="page">Portfolio</a>
+          <a
+            data-gallery-link
+            data-track-event="cta_nav_galleries"
+            data-track-label="Nav Galleries"
+            href="https://gallery.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Galleries</a>
+          <a href="/about.html">About</a>
+          <a href="/services.html">Services</a>
+          <a
+            class="button button-sm button-outline"
+            href="/contact.html"
+            data-track-event="cta_nav_book"
+            data-track-label="Nav Book"
+          >Book</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <section class="section page-hero">
+        <div class="container page-hero-grid">
+          <p class="eyebrow">Portfolio</p>
+          <h1>Every published frame, one clean gallery.</h1>
+          <p class="section-copy">
+            Filter by category, open any item full-screen, and browse the complete Stride Shots photo and graphics set from one
+            page.
+          </p>
+          <div class="page-hero-actions">
+            <a
+              class="button button-outline"
+              data-gallery-link
+              data-track-event="cta_portfolio_galleries"
+              data-track-label="Portfolio Galleries"
+              href="https://gallery.strideshots.com"
+              target="_blank"
+              rel="noreferrer"
+            >Client Galleries</a>
+            <a
+              class="button button-secondary"
+              href="/contact.html"
+              data-track-event="cta_portfolio_book"
+              data-track-label="Portfolio Book"
+            >Book Coverage</a>
+          </div>
+          <div class="portfolio-count-pill"><strong data-portfolio-count>0</strong> items loaded</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div
+            class="filter-bar"
+            id="portfolio-filters"
+            role="toolbar"
+            aria-label="Portfolio filters"
+            data-reveal="up"
+          ></div>
+
+          <div
+            class="portfolio-grid"
+            id="portfolio-grid"
+            aria-live="polite"
+            aria-label="Portfolio image gallery"
+          ></div>
+        </div>
+      </section>
+
+      <section class="section section-alt">
+        <div class="container card-grid cols-3">
+          <article class="panel-card" data-reveal="up">
+            <h3>All Photos Included</h3>
+            <p>The gallery renders the full dataset currently loaded in site content, not a short sample.</p>
+          </article>
+          <article class="panel-card" data-reveal="up">
+            <h3>Fast Browsing</h3>
+            <p>Sport filters and dense layout keep navigation quick on both desktop and mobile.</p>
+          </article>
+          <article class="panel-card" data-reveal="up">
+            <h3>Full-Size Review</h3>
+            <p>Lightbox view lets you inspect detail and sequence without losing your place in the grid.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand brand-footer" href="/">
+            <img src="assets/logos/stride-mark.svg" alt="Stride Shots logo" width="44" height="44" />
+            <span>Stride Shots</span>
+          </a>
+          <p class="footer-copy">
+            Dynamic sports photography rooted in running, built for athletes, teams, schools, and event organizers.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="/about.html">About</a>
+          <a href="/services.html">Services</a>
+          <a href="/contact.html">Contact</a>
+          <a
+            data-gallery-link
+            data-track-event="cta_footer_galleries"
+            data-track-label="Footer Galleries"
+            href="https://gallery.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Galleries</a>
+          <a
+            data-instagram-link
+            data-track-event="social_instagram_open"
+            data-track-label="Instagram Footer Link"
+            href="https://ig.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Instagram</a>
+          <a
+            data-contact-email-link
+            data-track-event="contact_email_click"
+            data-track-label="Footer Email"
+            href="mailto:logan@strideshots.com"
+          >logan@strideshots.com</a>
+        </div>
+
+        <div class="footer-meta">
+          <span>&copy; <span id="copyright-year"></span> Stride Shots</span>
+          <span>All rights reserved.</span>
+        </div>
+      </div>
+    </footer>
+
+    <div class="lightbox" id="lightbox" hidden aria-hidden="true">
+      <button class="lightbox-backdrop" type="button" data-close aria-label="Close gallery"></button>
+
+      <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+        <button class="lightbox-close" type="button" data-close aria-label="Close gallery">
+          <span></span>
+          <span></span>
+        </button>
+        <button class="lightbox-nav lightbox-prev" type="button" id="lightbox-prev" aria-label="Previous image">
+          <span>&larr;</span>
+        </button>
+
+        <figure class="lightbox-figure">
+          <img id="lightbox-image" alt="" />
+          <figcaption class="lightbox-caption">
+            <div>
+              <p class="lightbox-kicker" id="lightbox-kicker"></p>
+              <h3 id="lightbox-title"></h3>
+              <p id="lightbox-description"></p>
+            </div>
+            <span id="lightbox-count"></span>
+          </figcaption>
+        </figure>
+
+        <button class="lightbox-nav lightbox-next" type="button" id="lightbox-next" aria-label="Next image">
+          <span>&rarr;</span>
+        </button>
+      </div>
+    </div>
+
+    <script type="module" src="scripts/main.js"></script>
+  </body>
+</html>

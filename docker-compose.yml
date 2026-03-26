@@ -1,0 +1,37 @@
+services:
+  strideshots-api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: strideshots-api
+    restart: unless-stopped
+    environment:
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      - INQUIRY_WEBHOOK_URL=${INQUIRY_WEBHOOK_URL:-}
+      - NOTIFY_WEBHOOK_URL=${NOTIFY_WEBHOOK_URL:-}
+      - NOTIFY_WEBHOOK_BEARER=${NOTIFY_WEBHOOK_BEARER:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
+      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-}
+      - MAX_INQUIRY_PER_WINDOW=${MAX_INQUIRY_PER_WINDOW:-}
+      - MAX_EVENT_PER_WINDOW=${MAX_EVENT_PER_WINDOW:-}
+      - PORTFOLIO_CACHE_MS=${PORTFOLIO_CACHE_MS:-}
+      - PORTFOLIO_ASSETS_DIR=${PORTFOLIO_ASSETS_DIR:-}
+    expose:
+      - "3000"
+    volumes:
+      - strideshots_data:/app/data
+      - ./assets:/app/assets:ro
+
+  strideshots-homepage:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: strideshots-homepage
+    depends_on:
+      - strideshots-api
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  strideshots_data:

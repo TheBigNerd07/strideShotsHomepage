@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contact | Stride Shots</title>
+    <meta
+      name="description"
+      content="Book Stride Shots for cross country, track and field, road racing, and athlete-focused sports photography coverage."
+    />
+    <meta name="theme-color" content="#0a1a38" />
+    <meta property="og:title" content="Contact | Stride Shots" />
+    <meta
+      property="og:description"
+      content="Send coverage details to Stride Shots for race-day, team, and athlete photography."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://strideshots.com/contact" />
+    <meta property="og:image" content="https://strideshots.com/assets/photos/XC/DSCF9899.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://strideshots.com/contact" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="assets/logos/stride-mark.svg" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Teko:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <div class="site-chrome" aria-hidden="true">
+      <div class="glow glow-one"></div>
+      <div class="glow glow-two"></div>
+      <div class="grid-overlay"></div>
+    </div>
+
+    <header class="site-header" id="site-header">
+      <nav class="nav container" aria-label="Primary">
+        <a class="brand" href="/">
+          <img src="assets/logos/stride-mark.svg" alt="Stride Shots logo" width="44" height="44" />
+          <span>Stride Shots</span>
+        </a>
+
+        <button
+          class="nav-toggle"
+          id="nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-links"
+          aria-label="Toggle navigation"
+        >
+          <span></span>
+          <span></span>
+        </button>
+
+        <div class="nav-links" id="nav-links">
+          <a href="/">Home</a>
+          <a href="/portfolio.html">Portfolio</a>
+          <a
+            data-gallery-link
+            data-track-event="cta_nav_galleries"
+            data-track-label="Nav Galleries"
+            href="https://gallery.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Galleries</a>
+          <a href="/about.html">About</a>
+          <a href="/services.html">Services</a>
+          <a
+            class="button button-sm button-outline"
+            href="/contact.html"
+            data-track-event="cta_nav_book"
+            data-track-label="Nav Book"
+            aria-current="page"
+          >Book</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <section class="section page-hero">
+        <div class="container page-hero-grid">
+          <p class="eyebrow">Contact</p>
+          <h1>Book your next race-day, team, or athlete session.</h1>
+          <p class="section-copy">
+            Send your event details below. Submissions are stored in the Stride Shots admin dashboard and forwarded to
+            your webhook notifications.
+          </p>
+          <div class="page-hero-actions">
+            <a
+              class="button button-outline"
+              data-gallery-link
+              data-track-event="cta_contact_galleries"
+              data-track-label="Contact Galleries"
+              href="https://gallery.strideshots.com"
+              target="_blank"
+              rel="noreferrer"
+            >Browse Galleries</a>
+            <a
+              class="button button-secondary"
+              data-instagram-link
+              data-track-event="social_instagram_open"
+              data-track-label="Contact Instagram Link"
+              href="https://ig.strideshots.com"
+              target="_blank"
+              rel="noreferrer"
+            >Instagram</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container contact-layout">
+          <div class="panel-card" data-reveal="up">
+            <p class="eyebrow" style="margin-bottom: 0.5rem">Inquiry Details</p>
+            <h2>Tell me what needs to be covered.</h2>
+            <p class="section-copy" style="margin-top: 0.75rem">
+              Include event date, location, age group, and what you need delivered. This helps lock in schedule and
+              coverage scope quickly.
+            </p>
+
+            <div class="contact-detail-list">
+              <div>
+                <span>Primary Email</span>
+                <a
+                  data-contact-email-link
+                  data-track-event="contact_email_click"
+                  data-track-label="Contact Email"
+                  href="mailto:logan@strideshots.com"
+                >logan@strideshots.com</a>
+              </div>
+              <div>
+                <span>Response Window</span>
+                <strong>Usually within 1-2 business days</strong>
+              </div>
+              <div>
+                <span>Typical Coverage</span>
+                <strong>XC, track, road races, teams, schools, and athlete media sessions</strong>
+              </div>
+            </div>
+          </div>
+
+          <form class="inquiry-form" id="inquiry-form" action="/api/inquiries" method="post" data-reveal="left">
+            <label class="hp-field" aria-hidden="true">
+              Company Website
+              <input type="text" name="website" tabindex="-1" autocomplete="off" />
+            </label>
+
+            <label>
+              Name
+              <input type="text" name="name" placeholder="Your name" required />
+            </label>
+
+            <label>
+              Email
+              <input type="email" name="email" placeholder="you@example.com" required />
+            </label>
+
+            <label>
+              Coverage Type
+              <select name="coverage" required>
+                <option value="">Select one</option>
+                <option>Cross Country Coverage</option>
+                <option>Track &amp; Field Coverage</option>
+                <option>Road Race Coverage</option>
+                <option>Team Media Day</option>
+                <option>Individual Athlete Session</option>
+                <option>School / Program Coverage</option>
+                <option>Other Sports Coverage</option>
+              </select>
+            </label>
+
+            <label>
+              Project Notes
+              <textarea
+                name="details"
+                rows="5"
+                placeholder="Event date, location, athlete or team name, and expected deliverables."
+                required
+              ></textarea>
+            </label>
+
+            <div class="turnstile-wrap" hidden>
+              <div class="turnstile-widget" data-turnstile-container aria-label="Spam protection verification"></div>
+            </div>
+
+            <button
+              class="button button-primary"
+              type="submit"
+              data-track-event="cta_form_submit"
+              data-track-label="Start Inquiry"
+            >Submit Inquiry</button>
+            <p class="form-status" data-form-status="inquiry" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+
+      <section class="section section-alt">
+        <div class="container card-grid cols-3">
+          <article class="panel-card" data-reveal="up">
+            <h3>Best Request Info</h3>
+            <p>Date, venue, event type, and the athlete/team groups that matter most.</p>
+          </article>
+          <article class="panel-card" data-reveal="up">
+            <h3>Output Priorities</h3>
+            <p>Share whether you need social highlights, full gallery delivery, or both.</p>
+          </article>
+          <article class="panel-card" data-reveal="up">
+            <h3>Notification Flow</h3>
+            <p>Each submission is logged to admin and pushed to your webhook destination.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand brand-footer" href="/">
+            <img src="assets/logos/stride-mark.svg" alt="Stride Shots logo" width="44" height="44" />
+            <span>Stride Shots</span>
+          </a>
+          <p class="footer-copy">
+            Dynamic sports photography rooted in running, built for athletes, teams, schools, and event organizers.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="/portfolio.html">Portfolio</a>
+          <a href="/about.html">About</a>
+          <a href="/services.html">Services</a>
+          <a
+            data-gallery-link
+            data-track-event="cta_footer_galleries"
+            data-track-label="Footer Galleries"
+            href="https://gallery.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Galleries</a>
+          <a
+            data-instagram-link
+            data-track-event="social_instagram_open"
+            data-track-label="Instagram Footer Link"
+            href="https://ig.strideshots.com"
+            target="_blank"
+            rel="noreferrer"
+          >Instagram</a>
+          <a
+            data-contact-email-link
+            data-track-event="contact_email_click"
+            data-track-label="Footer Email"
+            href="mailto:logan@strideshots.com"
+          >logan@strideshots.com</a>
+        </div>
+
+        <div class="footer-meta">
+          <span>&copy; <span id="copyright-year"></span> Stride Shots</span>
+          <span>All rights reserved.</span>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="scripts/main.js"></script>
+  </body>
+</html>

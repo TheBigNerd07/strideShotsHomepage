@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stride Shots Admin</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles/admin.css" />
+  </head>
+  <body>
+    <header class="admin-header">
+      <div class="container">
+        <div class="brand">
+          <img src="assets/logos/stride-mark.svg" alt="" width="44" height="44" />
+          <div>
+            <span class="eyebrow">Private Dashboard</span>
+            <h1>Stride Shots Admin</h1>
+          </div>
+        </div>
+        <a class="site-link" href="/">View Site</a>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="token-panel">
+        <h2>Access Token</h2>
+        <p>
+          Enter your admin token (set with <code>ADMIN_TOKEN</code>) to load inquiries and event logs.
+        </p>
+        <form id="token-form">
+          <label for="admin-token">Admin Token</label>
+          <div class="token-row">
+            <input id="admin-token" name="token" type="password" autocomplete="off" required />
+            <button type="submit">Load Dashboard</button>
+            <button type="button" class="button-subtle" id="clear-token">Clear</button>
+          </div>
+        </form>
+        <p id="token-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Inquiries</h2>
+          <div class="panel-actions">
+            <label>
+              Limit
+              <select id="inquiry-limit">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="200">200</option>
+                <option value="400">400</option>
+              </select>
+            </label>
+            <button id="refresh-inquiries" type="button">Refresh</button>
+          </div>
+        </div>
+        <div id="inquiries-empty" class="empty">No inquiries loaded yet.</div>
+        <div id="inquiries-list" class="cards"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Events</h2>
+          <div class="panel-actions">
+            <label>
+              Limit
+              <select id="event-limit">
+                <option value="100">100</option>
+                <option value="200" selected>200</option>
+                <option value="300">300</option>
+                <option value="500">500</option>
+              </select>
+            </label>
+            <button id="refresh-events" type="button">Refresh</button>
+          </div>
+        </div>
+        <div id="events-empty" class="empty">No events loaded yet.</div>
+        <div class="table-wrap">
+          <table id="events-table" hidden>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Source</th>
+                <th>Metadata</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="scripts/admin.js"></script>
+  </body>
+</html>
