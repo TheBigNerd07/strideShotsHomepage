@@ -70,6 +70,14 @@ body {
   text-transform: uppercase;
 }
 
+.admin-version {
+  display: block;
+  margin-top: 0.08rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
 .eyebrow {
   display: block;
   color: var(--accent);

@@ -22,11 +22,16 @@ export const createLightbox = ({ items, element }) => {
     const item = items[activeIndex];
 
     image.src = item.image.full;
-    image.srcset = item.image.srcSet;
+    const fullSrcSet = item.image.fullSrcSet || item.image.srcSet || "";
+    if (fullSrcSet) {
+      image.srcset = fullSrcSet;
+    } else {
+      image.removeAttribute("srcset");
+    }
     image.sizes = "100vw";
     image.alt = item.alt;
     image.style.objectPosition = item.image.position;
-    image.style.objectFit = item.image.fit || "cover";
+    image.style.objectFit = "contain";
 
     title.textContent = item.title;
     kicker.textContent = item.location ? `${item.category} / ${item.location}` : item.category;

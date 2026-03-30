@@ -27,8 +27,14 @@ Production-ready landing page for the Stride Shots sports photography brand, wit
 │   ├── graphics/
 │   │   ├── meetDay15April.png
 │   │   └── ...
+│   ├── graphics-thumbs/
+│   │   ├── meetDay15April.jpg
+│   │   └── ...
 │   ├── photos/
 │   │   └── README.md
+│   └── photo-thumbs/
+│       ├── Track/
+│       └── XC/
 ├── content/
 │   └── site-content.js
 ├── docker/
@@ -46,6 +52,7 @@ Production-ready landing page for the Stride Shots sports photography brand, wit
 │   │   └── portfolio.js
 │   ├── data/
 │   │   └── portfolio.js
+│   ├── generate-thumbnails.sh
 │   └── main.js
 ├── styles/
 │   ├── admin.css
@@ -147,11 +154,21 @@ Inquiry submissions are logged to admin storage and forwarded to webhook only; t
 ## Portfolio Rotation Workflow
 
 1. Drop any image files into `assets/photos/...` (any subfolder) or `assets/graphics/...`.
-2. Refresh the portfolio page.
-3. New files appear automatically with category filters generated from folder structure.
-4. Card metadata displays each file's date (from filesystem modified time), not the raw filename.
+2. Regenerate card thumbnails:
+
+```bash
+./scripts/generate-thumbnails.sh
+```
+
+3. Refresh the portfolio page.
+4. New files appear automatically with category filters generated from folder structure.
+5. Card metadata displays each file's date (from filesystem modified time), not the raw filename.
 
 Automatic discovery uses the backend `/api/portfolio` endpoint. `content/site-content.js` remains as a fallback source and for curated hero/brand content.
+
+Thumbnail behavior:
+- portfolio cards prefer `assets/photo-thumbs/...` and `assets/graphics-thumbs/...` when available
+- lightbox view always uses full-size originals from `assets/photos/...` and `assets/graphics/...`
 
 ## CDN-Ready Images
 

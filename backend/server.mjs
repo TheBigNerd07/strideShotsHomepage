@@ -34,6 +34,8 @@ const PORTFOLIO_CACHE_MS = asPositiveInteger(process.env.PORTFOLIO_CACHE_MS, 3 *
 const ASSETS_DIR = resolve(process.env.PORTFOLIO_ASSETS_DIR || resolve(process.cwd(), "assets"));
 const PHOTOS_DIR = resolve(process.env.PORTFOLIO_PHOTOS_DIR || resolve(ASSETS_DIR, "photos"));
 const GRAPHICS_DIR = resolve(process.env.PORTFOLIO_GRAPHICS_DIR || resolve(ASSETS_DIR, "graphics"));
+const PHOTO_THUMBS_DIR = resolve(process.env.PORTFOLIO_PHOTO_THUMBS_DIR || resolve(ASSETS_DIR, "photo-thumbs"));
+const GRAPHICS_THUMBS_DIR = resolve(process.env.PORTFOLIO_GRAPHICS_THUMBS_DIR || resolve(ASSETS_DIR, "graphics-thumbs"));
 
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 
@@ -183,9 +185,41 @@ const deriveCategoryOrder = (items) => {
 };
 
 const buildPortfolioPayload = async () => {
-  const [photoFiles, graphicFiles] = await Promise.all([walkImageFiles(PHOTOS_DIR), walkImageFiles(GRAPHICS_DIR)]);
+  const [photoFiles, graphicFiles, photoThumbFiles, graphicThumbFiles] = await Promise.all([
+    walkImageFiles(PHOTOS_DIR),
+    walkImageFiles(GRAPHICS_DIR),
+    walkImageFiles(PHOTO_THUMBS_DIR),
+    walkImageFiles(GRAPHICS_THUMBS_DIR),
+  ]);
   photoFiles.sort(sortByNewest);
   graphicFiles.sort(sortByNewest);
+
+  const photoThumbByRelativePath = new Map(
+    photoThumbFiles
+      .map((file) => {
+        const relFromThumbs = toPosixPath(relative(PHOTO_THUMBS_DIR, file.absolutePath));
+        const src = toPublicAssetPath(file.absolutePath);
+        if (!relFromThumbs || relFromThumbs.startsWith("..") || !src) {
+          return null;
+        }
+        return [relFromThumbs, src];
+      })
+      .filter(Boolean),
+  );
+
+  const graphicThumbByStem = new Map(
+    graphicThumbFiles
+      .map((file) => {
+        const relFromThumbs = toPosixPath(relative(GRAPHICS_THUMBS_DIR, file.absolutePath));
+        const src = toPublicAssetPath(file.absolutePath);
+        if (!relFromThumbs || relFromThumbs.startsWith("..") || !src) {
+          return null;
+        }
+        const stem = relFromThumbs.replace(/\.[^.]+$/, "");
+        return [stem, src];
+      })
+      .filter(Boolean),
+  );
 
   const photoItems = photoFiles
     .map((file, index) => {
@@ -198,6 +232,7 @@ const buildPortfolioPayload = async () => {
       const categorySegment = segments.length > 1 ? segments[0] : "";
       const category = inferPhotoCategory(categorySegment);
       const src = toPublicAssetPath(file.absolutePath);
+      const thumb = photoThumbByRelativePath.get(relFromPhotos) || "";
       const dateLabel = formatAssetDate(file.mtimeMs);
       if (!src) {
         return null;
@@ -216,6 +251,7 @@ const buildPortfolioPayload = async () => {
           type: "local",
           src,
           full: src,
+          ...(thumb ? { thumb } : {}),
           position: "50% 50%",
           fit: "cover",
         },
@@ -231,6 +267,8 @@ const buildPortfolioPayload = async () => {
       }
 
       const src = toPublicAssetPath(file.absolutePath);
+      const relStem = relFromGraphics.replace(/\.[^.]+$/, "");
+      const thumb = graphicThumbByStem.get(relStem) || "";
       const dateLabel = formatAssetDate(file.mtimeMs);
       if (!src) {
         return null;
@@ -249,6 +287,7 @@ const buildPortfolioPayload = async () => {
           type: "local",
           src,
           full: src,
+          ...(thumb ? { thumb } : {}),
           position: "50% 50%",
           fit: "contain",
         },

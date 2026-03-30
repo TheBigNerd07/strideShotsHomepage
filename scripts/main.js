@@ -42,6 +42,8 @@ const initPage = async () => {
     galleriesUrl,
     turnstileSiteKey,
     portfolioCategoryOrder,
+    portfolioDataSource,
+    portfolioFetchState,
   } = siteContent;
 
   const header = document.querySelector("#site-header");
@@ -52,7 +54,9 @@ const initPage = async () => {
   const heroIndicators = document.querySelector("#hero-indicators");
   const portfolioGrid = document.querySelector("#portfolio-grid");
   const portfolioFilters = document.querySelector("#portfolio-filters");
+  const portfolioStatus = document.querySelector("#portfolio-status");
   const portfolioCountElement = document.querySelector("[data-portfolio-count]");
+  const portfolioTotalElement = document.querySelector("[data-portfolio-total]");
   const instagramGrid = document.querySelector("#instagram-grid");
   const inquiryForm = document.querySelector("#inquiry-form");
   const lightboxElement = document.querySelector("#lightbox");
@@ -75,6 +79,10 @@ const initPage = async () => {
   });
 
   const openLightboxTracked = (itemIndex, source) => {
+    if (!Number.isInteger(itemIndex) || itemIndex < 0 || itemIndex >= portfolioItems.length) {
+      return;
+    }
+
     const item = portfolioItems[itemIndex];
     tracker.track("lightbox_open", {
       source,
@@ -101,9 +109,9 @@ const initPage = async () => {
       button.setAttribute("aria-label", `Open ${item.title} from the social preview`);
 
       const image = document.createElement("img");
-      image.src = item.image.src;
-      image.srcset = item.image.srcSet;
-      image.sizes = "(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 25vw";
+      image.src = item.image.cardSrc || item.image.src;
+      image.srcset = item.image.cardSrcSet || item.image.srcSet;
+      image.sizes = item.image.cardSizes || "(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 25vw";
       image.alt = item.alt;
       image.loading = "lazy";
       image.decoding = "async";
@@ -162,10 +170,36 @@ const initPage = async () => {
     filterOrder: portfolioCategoryOrder,
     gridElement: portfolioGrid,
     filtersElement: portfolioFilters,
+    statusElement: portfolioStatus,
     openLightbox: (index) => openLightboxTracked(index, "portfolio-grid"),
-    onFilterChange: ({ filter, itemCount }) => {
-      tracker.track("portfolio_filter_changed", { filter, itemCount });
+    onFilterChange: ({ filter, itemCount, visibleItemCount }) => {
+      tracker.track("portfolio_filter_changed", { filter, itemCount, visibleItemCount });
     },
+    onLoadMore: ({ filter, addedCount, visibleItemCount, itemCount }) => {
+      tracker.track("portfolio_load_more", {
+        filter,
+        addedCount,
+        visibleItemCount,
+        itemCount,
+      });
+    },
+    onViewChange: ({ view }) => {
+      tracker.track("portfolio_view_changed", {
+        view,
+      });
+    },
+    onVisibleCountChange: ({ visibleItemCount, itemCount }) => {
+      if (portfolioCountElement) {
+        portfolioCountElement.textContent = String(visibleItemCount);
+      }
+      if (portfolioTotalElement) {
+        portfolioTotalElement.textContent = String(itemCount);
+      }
+    },
+    portfolioDataSource,
+    portfolioFetchState,
+    initialVisibleItems: window.matchMedia("(max-width: 640px)").matches ? 8 : 12,
+    loadMoreStep: window.matchMedia("(max-width: 640px)").matches ? 8 : 12,
     onRendered: (cards) => {
       revealController.observe(cards);
     },
@@ -185,9 +219,6 @@ const initPage = async () => {
     footerYear.textContent = String(new Date().getFullYear());
   }
 
-  if (portfolioCountElement) {
-    portfolioCountElement.textContent = String(portfolioItems.length);
-  }
 };
 
 void initPage();

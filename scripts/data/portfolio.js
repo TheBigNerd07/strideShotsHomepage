@@ -9,14 +9,69 @@ const ABSOLUTE_URL_PATTERN = /^(?:[a-z]+:)?\/\//i;
 const buildUnsplashUrl = (id, width, quality = 82) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&fm=webp&q=${quality}&w=${width}`;
 
-const resolveUnsplashImage = ({ id, position }, sizes) => ({
-  src: buildUnsplashUrl(id, 1200),
-  srcSet: [480, 900, 1400, 1800].map((width) => `${buildUnsplashUrl(id, width)} ${width}w`).join(", "),
-  full: buildUnsplashUrl(id, 2200, 90),
-  position: position || DEFAULT_IMAGE_POSITION,
-  fit: "cover",
-  sizes,
-});
+const parseSrcSetCandidates = (srcSet) =>
+  String(srcSet || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const segments = part.split(/\s+/);
+      if (segments.length < 2) {
+        return {
+          url: segments[0] || "",
+          width: Number.NaN,
+        };
+      }
+
+      const descriptor = segments[segments.length - 1];
+      const widthMatch = descriptor.match(/^(\d+)w$/);
+      return {
+        url: segments.slice(0, -1).join(" "),
+        width: widthMatch ? Number.parseInt(widthMatch[1], 10) : Number.NaN,
+      };
+    })
+    .filter((entry) => Boolean(entry.url));
+
+const pickSrcSetUrl = (srcSet, mode = "smallest") => {
+  const candidates = parseSrcSetCandidates(srcSet);
+  if (candidates.length === 0) {
+    return "";
+  }
+
+  const withWidths = candidates.filter((entry) => Number.isFinite(entry.width));
+  if (withWidths.length > 0) {
+    const selected = withWidths.reduce((current, entry) => {
+      if (!Number.isFinite(current.width)) {
+        return entry;
+      }
+      if (mode === "largest") {
+        return entry.width > current.width ? entry : current;
+      }
+      return entry.width < current.width ? entry : current;
+    });
+    return selected.url;
+  }
+
+  return mode === "largest" ? candidates[candidates.length - 1].url : candidates[0].url;
+};
+
+const resolveUnsplashImage = ({ id, position }, sizes) => {
+  const cardSrcSet = [360, 540, 720, 900].map((width) => `${buildUnsplashUrl(id, width, 78)} ${width}w`).join(", ");
+  const fullSrcSet = [1200, 1600, 2200].map((width) => `${buildUnsplashUrl(id, width, 90)} ${width}w`).join(", ");
+
+  return {
+    src: buildUnsplashUrl(id, 1200),
+    srcSet: fullSrcSet,
+    cardSrc: buildUnsplashUrl(id, 720, 78),
+    cardSrcSet,
+    cardSizes: sizes,
+    full: buildUnsplashUrl(id, 2200, 90),
+    fullSrcSet,
+    position: position || DEFAULT_IMAGE_POSITION,
+    fit: "cover",
+    sizes,
+  };
+};
 
 const withBaseUrl = (url, baseUrl) => {
   if (!url) {
@@ -58,21 +113,65 @@ const withBaseUrlForSrcSet = (srcSet, baseUrl) => {
     .join(", ");
 };
 
-const resolveLocalImage = ({ src, srcSet, full, position, sizes, fit }, fallbackSizes, baseUrl) => ({
-  src: withBaseUrl(src, baseUrl),
-  srcSet: withBaseUrlForSrcSet(srcSet || "", baseUrl),
-  full: withBaseUrl(full || src, baseUrl),
-  position: position || DEFAULT_IMAGE_POSITION,
-  fit: fit || "cover",
-  sizes: sizes || fallbackSizes,
-});
+const resolveLocalImage = (
+  {
+    src,
+    srcSet,
+    full,
+    fullSrcSet,
+    thumb,
+    thumbSrc,
+    thumbSrcSet,
+    thumbSizes,
+    cardSizes,
+    position,
+    sizes,
+    fit,
+  },
+  fallbackSizes,
+  baseUrl,
+) => {
+  const resolvedSrc = withBaseUrl(src, baseUrl);
+  const resolvedSrcSet = withBaseUrlForSrcSet(srcSet || "", baseUrl);
+  const resolvedFull = withBaseUrl(full || src, baseUrl);
+  const resolvedFullSrcSet = withBaseUrlForSrcSet(fullSrcSet || "", baseUrl);
+  const resolvedThumbSrc = withBaseUrl(thumbSrc || thumb, baseUrl);
+  const resolvedThumbSrcSet = withBaseUrlForSrcSet(thumbSrcSet || "", baseUrl);
+  const resolvedCardSrcSet = resolvedThumbSrcSet || resolvedSrcSet;
+  const resolvedCardSrc =
+    resolvedThumbSrc ||
+    pickSrcSetUrl(resolvedCardSrcSet, "smallest") ||
+    resolvedSrc ||
+    resolvedFull ||
+    pickSrcSetUrl(resolvedFullSrcSet, "smallest");
+  const resolvedLightboxSrcSet = resolvedFullSrcSet || resolvedSrcSet;
+  const resolvedLightboxSrc =
+    resolvedFull || pickSrcSetUrl(resolvedLightboxSrcSet, "largest") || resolvedCardSrc || resolvedSrc;
+
+  return {
+    src: resolvedSrc || resolvedCardSrc,
+    srcSet: resolvedSrcSet,
+    cardSrc: resolvedCardSrc,
+    cardSrcSet: resolvedCardSrcSet,
+    cardSizes: thumbSizes || cardSizes || sizes || fallbackSizes,
+    full: resolvedLightboxSrc,
+    fullSrcSet: resolvedLightboxSrcSet,
+    position: position || DEFAULT_IMAGE_POSITION,
+    fit: fit || "cover",
+    sizes: sizes || fallbackSizes,
+  };
+};
 
 const resolveImageAsset = (imageConfig, fallbackSizes, baseUrl) => {
   if (!imageConfig || typeof imageConfig !== "object") {
     return {
       src: "",
       srcSet: "",
+      cardSrc: "",
+      cardSrcSet: "",
+      cardSizes: fallbackSizes,
       full: "",
+      fullSrcSet: "",
       position: DEFAULT_IMAGE_POSITION,
       fit: "cover",
       sizes: fallbackSizes,
@@ -130,8 +229,20 @@ const deriveInstagramHandle = (instagramUrl) => {
 };
 
 const fetchAutoPortfolio = async (endpoint) => {
+  if (!endpoint) {
+    return {
+      ok: false,
+      state: "disabled",
+      payload: null,
+    };
+  }
+
   if (typeof fetch !== "function") {
-    return null;
+    return {
+      ok: false,
+      state: "unsupported",
+      payload: null,
+    };
   }
 
   try {
@@ -144,17 +255,41 @@ const fetchAutoPortfolio = async (endpoint) => {
     });
 
     if (!response.ok) {
-      return null;
+      return {
+        ok: false,
+        state: response.status === 404 || response.status === 405 ? "not-found" : "http-error",
+        payload: null,
+      };
     }
 
     const payload = await response.json().catch(() => null);
     if (!payload || payload.ok !== true || !Array.isArray(payload.items)) {
-      return null;
+      return {
+        ok: false,
+        state: "invalid-payload",
+        payload: null,
+      };
     }
 
-    return payload;
+    if (payload.items.length === 0) {
+      return {
+        ok: false,
+        state: "empty",
+        payload,
+      };
+    }
+
+    return {
+      ok: true,
+      state: "success",
+      payload,
+    };
   } catch {
-    return null;
+    return {
+      ok: false,
+      state: "network-error",
+      payload: null,
+    };
   }
 };
 
@@ -165,8 +300,9 @@ export const getSiteContent = async () => {
   const galleriesUrl = rawSiteContent.galleriesUrl || "https://gallery.strideshots.com";
   const portfolioApiEndpoint = rawSiteContent.portfolioApiEndpoint || DEFAULT_PORTFOLIO_API_ENDPOINT;
 
-  const autoPortfolioPayload = await fetchAutoPortfolio(portfolioApiEndpoint);
-  const hasAutoPortfolio = Boolean(autoPortfolioPayload?.items?.length);
+  const autoPortfolioResponse = await fetchAutoPortfolio(portfolioApiEndpoint);
+  const autoPortfolioPayload = autoPortfolioResponse.payload;
+  const hasAutoPortfolio = Boolean(autoPortfolioResponse.ok && autoPortfolioPayload?.items?.length);
   const portfolioItems = hasAutoPortfolio
     ? normalizePortfolioItems(autoPortfolioPayload.items, imageCdnBaseUrl)
     : fallbackPortfolioItems;
@@ -186,6 +322,8 @@ export const getSiteContent = async () => {
     galleriesUrl,
     turnstileSiteKey: String(rawSiteContent.turnstileSiteKey || "").trim(),
     portfolioCategoryOrder,
+    portfolioDataSource: hasAutoPortfolio ? "auto" : "fallback",
+    portfolioFetchState: hasAutoPortfolio ? "success" : autoPortfolioResponse.state,
     heroSlides: normalizeHeroSlides(rawSiteContent.heroSlides, imageCdnBaseUrl),
     portfolioItems,
     instagramItems: buildInstagramItems(portfolioItems, rawSiteContent.instagramItemIds),

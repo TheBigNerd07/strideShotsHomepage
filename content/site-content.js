@@ -6,24 +6,26 @@
   Keep all image paths relative to the project root.
 */
 
-const localPhoto = (src, position = "50% 50%", sizes) => ({
+const localPhoto = (src, thumb, position = "50% 50%", sizes) => ({
   type: "local",
   src,
   full: src,
+  thumb,
   position,
   ...(sizes ? { sizes } : {}),
 });
 
 const trackPhoto = (fileName, position = "50% 50%", sizes) =>
-  localPhoto(`assets/photos/Track/${fileName}`, position, sizes);
+  localPhoto(`assets/photos/Track/${fileName}`, `assets/photo-thumbs/Track/${fileName}`, position, sizes);
 
 const xcPhoto = (fileName, position = "50% 50%", sizes) =>
-  localPhoto(`assets/photos/XC/${fileName}`, position, sizes);
+  localPhoto(`assets/photos/XC/${fileName}`, `assets/photo-thumbs/XC/${fileName}`, position, sizes);
 
 const graphicAsset = (fileName, sizes) => ({
   type: "local",
   src: `assets/graphics/${fileName}`,
   full: `assets/graphics/${fileName}`,
+  thumb: `assets/graphics-thumbs/${fileName.replace(/\.[^.]+$/, ".jpg")}`,
   position: "50% 50%",
   fit: "contain",
   ...(sizes ? { sizes } : {}),
