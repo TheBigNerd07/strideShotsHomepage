@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdir, appendFile, readFile, readdir, stat } from "node:fs/promises";
+import { mkdir, appendFile, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve, relative, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,11 +10,17 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || resolve(__dirname, "data");
 const INQUIRY_LOG_FILE = resolve(DATA_DIR, "inquiries.ndjson");
 const EVENT_LOG_FILE = resolve(DATA_DIR, "events.ndjson");
+const NOTIFICATION_QUEUE_FILE = resolve(DATA_DIR, "notification-queue.json");
+const NOTIFICATION_DEAD_LETTER_FILE = resolve(DATA_DIR, "notification-dead-letter.ndjson");
 const APP_NAME = "Stride Shots";
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || "").trim();
 const INQUIRY_WEBHOOK_URL = String(process.env.INQUIRY_WEBHOOK_URL || "").trim();
 const NOTIFY_WEBHOOK_URL = INQUIRY_WEBHOOK_URL || String(process.env.NOTIFY_WEBHOOK_URL || "").trim();
 const NOTIFY_WEBHOOK_BEARER = String(process.env.NOTIFY_WEBHOOK_BEARER || "").trim();
+const RESEND_API_KEY = String(process.env.RESEND_API_KEY || "").trim();
+const RESEND_API_URL = String(process.env.RESEND_API_URL || "https://api.resend.com/emails").trim();
+const INQUIRY_EMAIL_TO = String(process.env.INQUIRY_EMAIL_TO || "").trim();
+const INQUIRY_EMAIL_FROM = String(process.env.INQUIRY_EMAIL_FROM || "").trim();
 const TURNSTILE_SECRET_KEY = String(process.env.TURNSTILE_SECRET_KEY || "").trim();
 
 const asPositiveInteger = (value, fallback, min = 1) => {
@@ -30,6 +36,10 @@ const RATE_LIMIT_WINDOW_MS = asPositiveInteger(process.env.RATE_LIMIT_WINDOW_MS,
 const MAX_INQUIRY_PER_WINDOW = asPositiveInteger(process.env.MAX_INQUIRY_PER_WINDOW, 12, 1);
 const MAX_EVENT_PER_WINDOW = asPositiveInteger(process.env.MAX_EVENT_PER_WINDOW, 450, 10);
 const MAX_ADMIN_LIMIT = 500;
+const NOTIFY_RETRY_INTERVAL_MS = asPositiveInteger(process.env.NOTIFY_RETRY_INTERVAL_MS, 30 * 1000, 5000);
+const NOTIFY_RETRY_BASE_DELAY_MS = asPositiveInteger(process.env.NOTIFY_RETRY_BASE_DELAY_MS, 15 * 1000, 1000);
+const NOTIFY_RETRY_MAX_DELAY_MS = asPositiveInteger(process.env.NOTIFY_RETRY_MAX_DELAY_MS, 30 * 60 * 1000, 5000);
+const NOTIFY_MAX_ATTEMPTS = asPositiveInteger(process.env.NOTIFY_MAX_ATTEMPTS, 8, 1);
 const PORTFOLIO_CACHE_MS = asPositiveInteger(process.env.PORTFOLIO_CACHE_MS, 3 * 1000, 1000);
 const ASSETS_DIR = resolve(process.env.PORTFOLIO_ASSETS_DIR || resolve(process.cwd(), "assets"));
 const PHOTOS_DIR = resolve(process.env.PORTFOLIO_PHOTOS_DIR || resolve(ASSETS_DIR, "photos"));
@@ -44,6 +54,10 @@ const portfolioCache = {
   expiresAt: 0,
   payload: null,
 };
+const notificationQueue = [];
+let notificationQueueReadyPromise = null;
+let notificationProcessorRunning = false;
+let notificationRetryTimer = null;
 
 const normalizeWhitespace = (value) => value.replace(/\s+/g, " ").trim();
 
@@ -329,6 +343,21 @@ const validateEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 const clamp = (value, max) => value.slice(0, max);
 
+const parseEmailList = (value) =>
+  String(value || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+const extractEmailAddress = (value) => {
+  const trimmed = String(value || "").trim();
+  const bracketMatch = trimmed.match(/<([^<>]+)>/);
+  if (bracketMatch) {
+    return bracketMatch[1].trim();
+  }
+  return trimmed;
+};
+
 const getClientIp = (request) => {
   const forwardedFor = request.headers["x-forwarded-for"];
   if (typeof forwardedFor === "string" && forwardedFor.length > 0) {
@@ -422,6 +451,83 @@ const readNdjsonTail = async (path, limit = 100) => {
 const appendLog = async (path, data) => {
   await mkdir(DATA_DIR, { recursive: true });
   await appendFile(path, `${JSON.stringify(data)}\n`, "utf8");
+};
+
+const parseNotificationQueueFromFile = (raw) => {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed
+      .filter((entry) => entry && typeof entry === "object" && entry.inquiry && typeof entry.inquiry === "object")
+      .map((entry) => ({
+        id: String(entry.id || `nfy_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`),
+        inquiry: entry.inquiry,
+        createdAt: String(entry.createdAt || new Date().toISOString()),
+        updatedAt: String(entry.updatedAt || new Date().toISOString()),
+        nextAttemptAt: String(entry.nextAttemptAt || new Date().toISOString()),
+        lastAttemptAt: String(entry.lastAttemptAt || ""),
+        attemptCount: Math.max(0, Number.parseInt(String(entry.attemptCount || 0), 10) || 0),
+        lastError: clamp(String(entry.lastError || ""), 1000),
+      }));
+  } catch {
+    return [];
+  }
+};
+
+const loadNotificationQueue = async () => {
+  await mkdir(DATA_DIR, { recursive: true });
+
+  try {
+    const raw = await readFile(NOTIFICATION_QUEUE_FILE, "utf8");
+    const entries = parseNotificationQueueFromFile(raw);
+    notificationQueue.splice(0, notificationQueue.length, ...entries);
+    return;
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      console.error("Unable to read notification queue file", error?.message || "unknown");
+    }
+  }
+
+  notificationQueue.splice(0, notificationQueue.length);
+};
+
+const ensureNotificationQueueReady = async () => {
+  if (!notificationQueueReadyPromise) {
+    notificationQueueReadyPromise = loadNotificationQueue().catch((error) => {
+      console.error("Unable to initialize notification queue", error?.message || "unknown");
+      notificationQueue.splice(0, notificationQueue.length);
+    });
+  }
+
+  await notificationQueueReadyPromise;
+};
+
+const persistNotificationQueue = async () => {
+  await mkdir(DATA_DIR, { recursive: true });
+  await writeFile(NOTIFICATION_QUEUE_FILE, JSON.stringify(notificationQueue, null, 2), "utf8");
+};
+
+const getNotificationRetryDelayMs = (attemptCount) => {
+  const exponent = Math.max(0, attemptCount - 1);
+  const delay = NOTIFY_RETRY_BASE_DELAY_MS * 2 ** exponent;
+  return Math.min(delay, NOTIFY_RETRY_MAX_DELAY_MS);
+};
+
+const createNotificationQueueEntry = (inquiry) => {
+  const nowIso = new Date().toISOString();
+  return {
+    id: `nfy_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    inquiry,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    nextAttemptAt: nowIso,
+    lastAttemptAt: "",
+    attemptCount: 0,
+    lastError: "",
+  };
 };
 
 const normalizeInquiry = (input) => {
@@ -533,9 +639,13 @@ const isAdminAuthorized = (request) => {
   return { ok: true };
 };
 
-const notifyInquiry = async (inquiry) => {
-  if (!NOTIFY_WEBHOOK_URL || typeof fetch !== "function") {
-    return;
+const sendInquiryWebhookNotification = async (inquiry) => {
+  if (!NOTIFY_WEBHOOK_URL) {
+    return { ok: true, channel: "webhook", skipped: true };
+  }
+
+  if (typeof fetch !== "function") {
+    return { ok: false, channel: "webhook", error: "Fetch is unavailable for webhook delivery." };
   }
 
   const summary = `New Stride Shots inquiry from ${inquiry.name} (${inquiry.coverage})`;
@@ -586,13 +696,225 @@ const notifyInquiry = async (inquiry) => {
       signal: AbortSignal.timeout(5000),
     });
 
-    if (!response.ok) {
-      const text = await response.text().catch(() => "");
-      console.error("Inquiry webhook failed", response.status, text.slice(0, 240));
+    if (response.ok) {
+      return { ok: true, channel: "webhook", skipped: false };
+    }
+
+    const text = await response.text().catch(() => "");
+    return {
+      ok: false,
+      channel: "webhook",
+      error: `HTTP ${response.status}${text ? ` (${clamp(text, 180)})` : ""}`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      channel: "webhook",
+      error: `Request error: ${error?.message || "unknown"}`,
+    };
+  }
+};
+
+const sendInquiryEmailNotification = async (inquiry) => {
+  const hasAnyEmailConfig = Boolean(RESEND_API_KEY || INQUIRY_EMAIL_TO || INQUIRY_EMAIL_FROM);
+  if (!hasAnyEmailConfig) {
+    return { ok: true, channel: "email", skipped: true };
+  }
+
+  if (!RESEND_API_KEY || !INQUIRY_EMAIL_TO || !INQUIRY_EMAIL_FROM) {
+    return {
+      ok: false,
+      channel: "email",
+      error: "Email channel is partially configured. Set RESEND_API_KEY, INQUIRY_EMAIL_FROM, and INQUIRY_EMAIL_TO.",
+    };
+  }
+
+  if (typeof fetch !== "function") {
+    return { ok: false, channel: "email", error: "Fetch is unavailable for email delivery." };
+  }
+
+  if (!validateEmail(extractEmailAddress(INQUIRY_EMAIL_FROM))) {
+    return { ok: false, channel: "email", error: "INQUIRY_EMAIL_FROM is not a valid sender address." };
+  }
+
+  const recipients = parseEmailList(INQUIRY_EMAIL_TO)
+    .map((entry) => extractEmailAddress(entry))
+    .filter((entry) => validateEmail(entry));
+
+  if (recipients.length === 0) {
+    return { ok: false, channel: "email", error: "INQUIRY_EMAIL_TO has no valid recipient addresses." };
+  }
+
+  const subject = clamp(`New Stride Shots inquiry from ${inquiry.name} (${inquiry.coverage})`, 220);
+  const text = clamp(
+    [
+      `Name: ${inquiry.name}`,
+      `Email: ${inquiry.email}`,
+      `Coverage: ${inquiry.coverage}`,
+      `Submitted: ${inquiry.submittedAt}`,
+      `Inquiry ID: ${inquiry.id}`,
+      "",
+      "Details:",
+      inquiry.details,
+    ].join("\n"),
+    6000,
+  );
+
+  try {
+    const response = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: INQUIRY_EMAIL_FROM,
+        to: recipients,
+        reply_to: inquiry.email,
+        subject,
+        text,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (response.ok) {
+      return { ok: true, channel: "email", skipped: false };
+    }
+
+    const body = await response.text().catch(() => "");
+    return {
+      ok: false,
+      channel: "email",
+      error: `HTTP ${response.status}${body ? ` (${clamp(body, 180)})` : ""}`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      channel: "email",
+      error: `Request error: ${error?.message || "unknown"}`,
+    };
+  }
+};
+
+const deliverInquiryNotificationChannels = async (inquiry) => {
+  const results = await Promise.all([sendInquiryWebhookNotification(inquiry), sendInquiryEmailNotification(inquiry)]);
+  const attemptedResults = results.filter((result) => !result.skipped);
+  if (attemptedResults.length === 0) {
+    return { ok: true, skipped: true, error: "" };
+  }
+
+  const failures = attemptedResults.filter((result) => !result.ok);
+  if (failures.length === 0) {
+    return { ok: true, skipped: false, error: "" };
+  }
+
+  const errorSummary = failures.map((failure) => `${failure.channel}: ${failure.error}`).join(" | ");
+  return {
+    ok: false,
+    skipped: false,
+    error: clamp(errorSummary, 1400),
+  };
+};
+
+const enqueueInquiryNotification = async (inquiry) => {
+  await ensureNotificationQueueReady();
+  const entry = createNotificationQueueEntry(inquiry);
+  notificationQueue.push(entry);
+  await persistNotificationQueue();
+  return entry;
+};
+
+const processNotificationQueue = async () => {
+  if (notificationProcessorRunning) {
+    return;
+  }
+
+  notificationProcessorRunning = true;
+
+  try {
+    await ensureNotificationQueueReady();
+    if (notificationQueue.length === 0) {
+      return;
+    }
+
+    let queueChanged = false;
+    const now = Date.now();
+
+    for (let index = 0; index < notificationQueue.length; index += 1) {
+      const entry = notificationQueue[index];
+      const dueAt = Date.parse(entry.nextAttemptAt || "");
+      if (!Number.isFinite(dueAt) || dueAt > now) {
+        continue;
+      }
+
+      entry.attemptCount = Math.max(0, Number.parseInt(String(entry.attemptCount || 0), 10) || 0) + 1;
+      entry.lastAttemptAt = new Date().toISOString();
+      entry.updatedAt = entry.lastAttemptAt;
+
+      const delivery = await deliverInquiryNotificationChannels(entry.inquiry);
+      if (delivery.ok) {
+        notificationQueue.splice(index, 1);
+        index -= 1;
+        queueChanged = true;
+        continue;
+      }
+
+      entry.lastError = clamp(delivery.error || "Unknown notification error.", 1000);
+
+      if (entry.attemptCount >= NOTIFY_MAX_ATTEMPTS) {
+        await appendLog(NOTIFICATION_DEAD_LETTER_FILE, {
+          archivedAt: new Date().toISOString(),
+          reason: "max-attempts-exceeded",
+          ...entry,
+        });
+        notificationQueue.splice(index, 1);
+        index -= 1;
+        queueChanged = true;
+        console.error(`Inquiry notification dropped after ${NOTIFY_MAX_ATTEMPTS} attempts: ${entry.lastError}`);
+        continue;
+      }
+
+      const delayMs = getNotificationRetryDelayMs(entry.attemptCount);
+      entry.nextAttemptAt = new Date(Date.now() + delayMs).toISOString();
+      entry.updatedAt = new Date().toISOString();
+      queueChanged = true;
+      console.error(
+        `Inquiry notification attempt ${entry.attemptCount}/${NOTIFY_MAX_ATTEMPTS} failed: ${entry.lastError}. Retrying in ${Math.ceil(
+          delayMs / 1000,
+        )}s.`,
+      );
+    }
+
+    if (queueChanged) {
+      await persistNotificationQueue();
     }
   } catch (error) {
-    console.error("Inquiry webhook request error", error?.message || "unknown");
+    console.error("Notification queue processing error", error?.message || "unknown");
+  } finally {
+    notificationProcessorRunning = false;
   }
+};
+
+const startNotificationRetryWorker = async () => {
+  await ensureNotificationQueueReady();
+
+  if (notificationRetryTimer) {
+    return;
+  }
+
+  notificationRetryTimer = setInterval(() => {
+    void processNotificationQueue();
+  }, NOTIFY_RETRY_INTERVAL_MS);
+
+  if (typeof notificationRetryTimer.unref === "function") {
+    notificationRetryTimer.unref();
+  }
+
+  if (notificationQueue.length > 0) {
+    console.log(`Loaded ${notificationQueue.length} pending notification(s) from disk.`);
+  }
+
+  void processNotificationQueue();
 };
 
 const verifyTurnstileToken = async (token, remoteIp) => {
@@ -711,7 +1033,10 @@ const handleRequest = async (request, response) => {
       }
 
       await appendLog(INQUIRY_LOG_FILE, normalized.value);
-      void notifyInquiry(normalized.value);
+      await enqueueInquiryNotification(normalized.value).catch((error) => {
+        console.error("Unable to enqueue inquiry notification", error?.message || "unknown");
+      });
+      void processNotificationQueue();
       respond(response, json(201, { ok: true, inquiryId: normalized.value.id }));
       return;
     } catch (error) {
@@ -760,4 +1085,7 @@ const server = createServer((request, response) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Stride Shots API listening on ${PORT}`);
+  void startNotificationRetryWorker().catch((error) => {
+    console.error("Unable to start notification retry worker", error?.message || "unknown");
+  });
 });

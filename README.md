@@ -104,7 +104,11 @@ API routes:
 
 Data storage:
 - Docker volume `strideshots_data` persists backend logs
-- Files: `inquiries.ndjson` and `events.ndjson` inside `/app/data` in the API container
+- Files inside `/app/data` in the API container:
+  - `inquiries.ndjson`
+  - `events.ndjson`
+  - `notification-queue.json` (pending inquiry notification retries)
+  - `notification-dead-letter.ndjson` (notifications that exceeded max retry attempts)
 
 ## Admin Dashboard
 
@@ -127,18 +131,35 @@ If `ADMIN_TOKEN` is empty, admin endpoints are disabled.
 ## Inquiry Notifications
 
 To get notifications on every new inquiry:
-1. Set `INQUIRY_WEBHOOK_URL` in `.env` (preferred).
-2. You can still use `NOTIFY_WEBHOOK_URL` as a backward-compatible alias.
-3. Optionally set `NOTIFY_WEBHOOK_BEARER` if the webhook requires a bearer token.
-4. Restart with `docker compose up --build`.
+1. Choose one or both delivery methods:
+   - Webhook: set `INQUIRY_WEBHOOK_URL` (or `NOTIFY_WEBHOOK_URL` alias) and optionally `NOTIFY_WEBHOOK_BEARER`.
+   - Email (Resend): set `RESEND_API_KEY`, `INQUIRY_EMAIL_FROM`, and `INQUIRY_EMAIL_TO` (comma-separated allowed).
+2. Restart with `docker compose up --build`.
 
-Notification payload includes:
+Webhook payload includes:
 - short `text` summary
 - `content` string (Discord-friendly message body)
 - `embeds` payload (Discord-friendly rich fields)
 - full `inquiry` object (name, email, coverage, details, timestamp, id)
 
-Inquiry submissions are logged to admin storage and forwarded to webhook only; there is no backend email-sending path.
+Email behavior:
+- each inquiry sends an email through Resend (`POST /emails`)
+- `reply_to` is set to the submitter's inquiry email
+- optional `RESEND_API_URL` can override the default `https://api.resend.com/emails`
+
+Reliability behavior:
+- each inquiry is written to a persistent notification queue before delivery attempts
+- failed deliveries retry with exponential backoff
+- after `NOTIFY_MAX_ATTEMPTS`, failures are archived to `notification-dead-letter.ndjson`
+- queue processing resumes automatically when the API restarts
+
+Retry tuning env vars:
+- `NOTIFY_RETRY_INTERVAL_MS` (worker interval)
+- `NOTIFY_RETRY_BASE_DELAY_MS` (base backoff delay)
+- `NOTIFY_RETRY_MAX_DELAY_MS` (delay cap)
+- `NOTIFY_MAX_ATTEMPTS` (max retries before dead-letter)
+
+Inquiry submissions are always logged to admin storage, then forwarded to configured notification targets (with retries if needed).
 
 ## Customize
 

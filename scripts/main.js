@@ -2,7 +2,7 @@ import { getSiteContent } from "./data/portfolio.js";
 import { createEventTracker } from "./components/analytics.js";
 import { initHeroRotator } from "./components/hero.js";
 import { createLightbox } from "./components/lightbox.js";
-import { initPortfolio } from "./components/portfolio.js";
+import { initPortfolio } from "./components/portfolio.js?v=2026.03.30.7";
 import {
   initHeader,
   initHeroDrift,

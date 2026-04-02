@@ -1,7 +1,27 @@
 const FILTER_QUERY_PARAM = "category";
 const VIEW_QUERY_PARAM = "view";
+
 const VIEW_MODE_CARDS = "cards";
 const VIEW_MODE_SHEET = "sheet";
+const VIEW_MODE_MASONRY = "masonry";
+const VIEW_MODE_EVENT = "event";
+const VIEW_MODE_FILMSTRIP = "filmstrip";
+
+const VIEW_MODE_SET = new Set([
+  VIEW_MODE_CARDS,
+  VIEW_MODE_SHEET,
+  VIEW_MODE_MASONRY,
+  VIEW_MODE_EVENT,
+  VIEW_MODE_FILMSTRIP,
+]);
+
+const VIEW_OPTIONS = [
+  { mode: VIEW_MODE_CARDS, label: "Cards" },
+  { mode: VIEW_MODE_SHEET, label: "Contact Sheet" },
+  { mode: VIEW_MODE_MASONRY, label: "Masonry" },
+  { mode: VIEW_MODE_EVENT, label: "By Event" },
+  { mode: VIEW_MODE_FILMSTRIP, label: "Filmstrip" },
+];
 
 const getOrderedFilters = (items, filterOrder = []) => {
   const itemTags = [...new Set(items.flatMap((item) => item.tags))];
@@ -44,7 +64,7 @@ const getInitialViewFromUrl = () => {
   }
 
   const normalized = raw.trim().toLowerCase();
-  return normalized === VIEW_MODE_SHEET ? VIEW_MODE_SHEET : VIEW_MODE_CARDS;
+  return VIEW_MODE_SET.has(normalized) ? normalized : VIEW_MODE_CARDS;
 };
 
 const syncStateToUrl = ({ filter, view }) => {
@@ -59,15 +79,55 @@ const syncStateToUrl = ({ filter, view }) => {
     url.searchParams.set(FILTER_QUERY_PARAM, filter);
   }
 
-  if (view === VIEW_MODE_SHEET) {
-    url.searchParams.set(VIEW_QUERY_PARAM, VIEW_MODE_SHEET);
-  } else {
+  if (view === VIEW_MODE_CARDS) {
     url.searchParams.delete(VIEW_QUERY_PARAM);
+  } else {
+    url.searchParams.set(VIEW_QUERY_PARAM, view);
   }
 
   const nextLocation = `${url.pathname}${url.search}${url.hash}`;
   window.history.replaceState(window.history.state, "", nextLocation);
 };
+
+const getEventGroupLabel = (item) => {
+  const explicitEvent = String(item.event || "").trim();
+  if (explicitEvent) {
+    return explicitEvent;
+  }
+
+  const location = String(item.location || "").trim();
+  if (location && location.toLowerCase() !== "undated") {
+    return location;
+  }
+
+  const category = String(item.category || "").trim();
+  if (category) {
+    return category;
+  }
+
+  return "General";
+};
+
+const isPaginatedView = (view) =>
+  view === VIEW_MODE_CARDS || view === VIEW_MODE_SHEET || view === VIEW_MODE_MASONRY;
+
+const buildFolderItems = (items, filters) =>
+  filters
+    .filter((filter) => filter !== "All")
+    .map((filter) => {
+      const matches = items.filter((item) => item.tags.includes(filter) || item.category === filter);
+      if (matches.length === 0) {
+        return null;
+      }
+
+      const cover = matches[0];
+      return {
+        filter,
+        itemCount: matches.length,
+        cover,
+      };
+    })
+    .filter(Boolean);
 
 const createCard = (item, lightboxIndex, revealIndex, openLightbox) => {
   const card = document.createElement("button");
@@ -167,6 +227,7 @@ export const initPortfolio = ({
   const safeInitialVisibleItems = Math.max(1, Number(initialVisibleItems) || DEFAULT_INITIAL_VISIBLE_ITEMS);
   const safeLoadMoreStep = Math.max(1, Number(loadMoreStep) || DEFAULT_LOAD_MORE_STEP);
   const filters = getOrderedFilters(items, filterOrder);
+  const folderItems = buildFolderItems(items, filters);
   const itemIndexById = new Map(items.map((item, index) => [item.id, index]));
   let currentFilter = getInitialFilterFromUrl(filters);
   let currentView = getInitialViewFromUrl();
@@ -176,20 +237,31 @@ export const initPortfolio = ({
   const viewControls = document.createElement("div");
   viewControls.className = "portfolio-view-controls";
 
-  const cardViewButton = document.createElement("button");
-  cardViewButton.type = "button";
-  cardViewButton.className = "portfolio-view-button";
-  cardViewButton.textContent = "Cards";
-  cardViewButton.dataset.viewMode = VIEW_MODE_CARDS;
+  const viewButtons = VIEW_OPTIONS.map(({ mode, label }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "portfolio-view-button";
+    button.textContent = label;
+    button.dataset.viewMode = mode;
+    viewControls.append(button);
+    return button;
+  });
 
-  const sheetViewButton = document.createElement("button");
-  sheetViewButton.type = "button";
-  sheetViewButton.className = "portfolio-view-button";
-  sheetViewButton.textContent = "Contact Sheet";
-  sheetViewButton.dataset.viewMode = VIEW_MODE_SHEET;
+  const breadcrumb = document.createElement("div");
+  breadcrumb.className = "portfolio-breadcrumb";
+  breadcrumb.hidden = true;
 
-  viewControls.append(cardViewButton, sheetViewButton);
-  filtersElement.insertAdjacentElement("afterend", viewControls);
+  const backToFoldersButton = document.createElement("button");
+  backToFoldersButton.type = "button";
+  backToFoldersButton.className = "portfolio-back-link";
+  backToFoldersButton.textContent = "\u2190 Back to folders";
+
+  const breadcrumbLabel = document.createElement("span");
+  breadcrumbLabel.className = "portfolio-breadcrumb-label";
+
+  breadcrumb.append(backToFoldersButton, breadcrumbLabel);
+  filtersElement.insertAdjacentElement("beforebegin", breadcrumb);
+  filtersElement.insertAdjacentElement("beforebegin", viewControls);
 
   const loadMoreControls = document.createElement("div");
   loadMoreControls.className = "portfolio-grid-controls";
@@ -203,16 +275,46 @@ export const initPortfolio = ({
   loadMoreControls.append(loadMoreButton);
   gridElement.insertAdjacentElement("afterend", loadMoreControls);
 
+  const hasFolderOverview = () => currentFilter === "All" && folderItems.length > 0;
+
   const applyViewMode = () => {
+    const isFolderOverview = hasFolderOverview();
+    gridElement.classList.toggle("is-folder-grid", isFolderOverview);
     gridElement.classList.toggle("is-contact-sheet", currentView === VIEW_MODE_SHEET);
+    gridElement.classList.toggle("is-masonry", currentView === VIEW_MODE_MASONRY);
+    gridElement.classList.toggle("is-event", currentView === VIEW_MODE_EVENT);
+    gridElement.classList.toggle("is-filmstrip", currentView === VIEW_MODE_FILMSTRIP);
+
+    if (isFolderOverview) {
+      gridElement.classList.remove("is-contact-sheet", "is-masonry", "is-event", "is-filmstrip");
+    }
+  };
+
+  const renderBreadcrumb = () => {
+    const shouldHideBreadcrumb = currentFilter === "All";
+    breadcrumb.hidden = shouldHideBreadcrumb;
+    if (shouldHideBreadcrumb) {
+      breadcrumbLabel.textContent = "";
+      return;
+    }
+
+    breadcrumbLabel.textContent = currentFilter;
   };
 
   const renderViewControls = () => {
-    [cardViewButton, sheetViewButton].forEach((button) => {
+    const isFolderOverview = hasFolderOverview();
+    viewControls.hidden = isFolderOverview;
+
+    viewButtons.forEach((button) => {
       const isActive = button.dataset.viewMode === currentView;
       button.classList.toggle("is-active", isActive);
       button.setAttribute("aria-pressed", isActive ? "true" : "false");
     });
+  };
+
+  const renderControlVisibility = () => {
+    const shouldShowCategoryFilters = folderItems.length === 0 && filters.length > 1;
+    filtersElement.hidden = !shouldShowCategoryFilters;
   };
 
   const setStatus = (variant, message) => {
@@ -249,19 +351,264 @@ export const initPortfolio = ({
     });
   };
 
-  const appendCards = (start, end) => {
-    const fragment = document.createDocumentFragment();
-    const cards = filteredItems.slice(start, end).map((item, offset) => {
+  const createCardsForItems = (itemsToRender, offset = 0) =>
+    itemsToRender.map((item, index) => {
       const itemIndex = resolveItemIndex(item);
-      return createCard(item, itemIndex >= 0 ? itemIndex : 0, start + offset, openLightbox);
+      return createCard(item, itemIndex >= 0 ? itemIndex : 0, offset + index, openLightbox);
     });
 
+  const appendCards = (start, end) => {
+    const cards = createCardsForItems(filteredItems.slice(start, end), start);
+    const fragment = document.createDocumentFragment();
     cards.forEach((card) => fragment.append(card));
     gridElement.append(fragment);
     onRendered?.(cards);
   };
 
+  const renderFolderGrid = () => {
+    const fragment = document.createDocumentFragment();
+    const cards = folderItems.map((folder, index) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "portfolio-folder-card";
+      card.dataset.reveal = "up";
+      card.style.transitionDelay = `${Math.min(index * 55, 220)}ms`;
+      card.setAttribute("aria-label", `Open ${folder.filter} portfolio`);
+
+      const media = document.createElement("div");
+      media.className = "portfolio-folder-media";
+
+      const image = document.createElement("img");
+      image.className = "portfolio-folder-image";
+      image.src = folder.cover.image.cardSrc || folder.cover.image.src;
+
+      if (folder.cover.image.cardSrcSet || folder.cover.image.srcSet) {
+        image.srcset = folder.cover.image.cardSrcSet || folder.cover.image.srcSet;
+      }
+      image.sizes = "(max-width: 900px) 100vw, 50vw";
+      image.alt = `${folder.filter} portfolio cover`;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.style.objectPosition = "center center";
+      image.style.objectFit = "contain";
+      media.append(image);
+
+      const overlay = document.createElement("div");
+      overlay.className = "portfolio-folder-overlay";
+
+      const title = document.createElement("h3");
+      title.textContent = folder.filter;
+
+      const count = document.createElement("p");
+      count.textContent = `${folder.itemCount} photo${folder.itemCount === 1 ? "" : "s"}`;
+
+      overlay.append(title, count);
+      card.append(media, overlay);
+      card.addEventListener("click", () => {
+        currentFilter = folder.filter;
+        syncStateToUrl({ filter: currentFilter, view: currentView });
+        renderFilters();
+        renderControlVisibility();
+        applyViewMode();
+        renderGrid();
+      });
+
+      fragment.append(card);
+      return card;
+    });
+
+    gridElement.append(fragment);
+    onRendered?.(cards);
+    return folderItems.length;
+  };
+
+  const renderEventGroups = () => {
+    const groupedItems = new Map();
+    filteredItems.forEach((item) => {
+      const key = getEventGroupLabel(item);
+      const existing = groupedItems.get(key) || [];
+      existing.push(item);
+      groupedItems.set(key, existing);
+    });
+
+    const fragment = document.createDocumentFragment();
+    const observedNodes = [];
+
+    groupedItems.forEach((groupItems, groupLabel) => {
+      const section = document.createElement("section");
+      section.className = "portfolio-event-group";
+      section.dataset.reveal = "up";
+
+      const header = document.createElement("header");
+      header.className = "portfolio-event-header";
+
+      const title = document.createElement("h3");
+      title.textContent = groupLabel;
+
+      const count = document.createElement("span");
+      count.className = "portfolio-event-count";
+      count.textContent = `${groupItems.length} frame${groupItems.length === 1 ? "" : "s"}`;
+
+      header.append(title, count);
+
+      const groupGrid = document.createElement("div");
+      groupGrid.className = "portfolio-event-grid";
+
+      const cards = createCardsForItems(groupItems, 0);
+      cards.forEach((card) => groupGrid.append(card));
+
+      section.append(header, groupGrid);
+      fragment.append(section);
+      observedNodes.push(section, ...cards);
+    });
+
+    gridElement.append(fragment);
+    onRendered?.(observedNodes);
+  };
+
+  const renderFilmstrip = () => {
+    if (filteredItems.length === 0) {
+      return;
+    }
+
+    let selectedIndex = 0;
+
+    const wrapper = document.createElement("section");
+    wrapper.className = "portfolio-filmstrip";
+    wrapper.dataset.reveal = "up";
+
+    const stage = document.createElement("div");
+    stage.className = "portfolio-filmstrip-stage";
+
+    const previewButton = document.createElement("button");
+    previewButton.type = "button";
+    previewButton.className = "portfolio-filmstrip-preview";
+
+    const previewImage = document.createElement("img");
+    previewImage.className = "portfolio-filmstrip-image";
+    previewImage.loading = "eager";
+    previewImage.decoding = "async";
+
+    const prevButton = document.createElement("button");
+    prevButton.type = "button";
+    prevButton.className = "portfolio-filmstrip-nav portfolio-filmstrip-prev";
+    prevButton.setAttribute("aria-label", "Previous frame");
+    prevButton.textContent = "\u2190";
+
+    const nextButton = document.createElement("button");
+    nextButton.type = "button";
+    nextButton.className = "portfolio-filmstrip-nav portfolio-filmstrip-next";
+    nextButton.setAttribute("aria-label", "Next frame");
+    nextButton.textContent = "\u2192";
+
+    const meta = document.createElement("div");
+    meta.className = "portfolio-filmstrip-meta";
+
+    const kicker = document.createElement("p");
+    kicker.className = "portfolio-filmstrip-kicker";
+
+    const title = document.createElement("h3");
+
+    const description = document.createElement("p");
+    description.className = "portfolio-filmstrip-description";
+
+    const count = document.createElement("span");
+    count.className = "portfolio-filmstrip-count";
+
+    meta.append(kicker, title, description, count);
+
+    previewButton.append(previewImage);
+    stage.append(previewButton, prevButton, nextButton, meta);
+
+    const thumbs = document.createElement("div");
+    thumbs.className = "portfolio-filmstrip-thumbs";
+
+    const thumbButtons = filteredItems.map((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "portfolio-filmstrip-thumb";
+      button.setAttribute("aria-label", `Select ${item.title}`);
+
+      const image = document.createElement("img");
+      image.src = item.image.cardSrc || item.image.src;
+      if (item.image.cardSrcSet || item.image.srcSet) {
+        image.srcset = item.image.cardSrcSet || item.image.srcSet;
+      }
+      image.sizes = "(max-width: 900px) 22vw, 110px";
+      image.alt = item.alt;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.style.objectPosition = item.image.position;
+      image.style.objectFit = item.image.fit || "cover";
+
+      button.append(image);
+      button.addEventListener("click", () => {
+        selectedIndex = index;
+        updateSelected();
+      });
+      thumbs.append(button);
+      return button;
+    });
+
+    const updateSelected = () => {
+      const selectedItem = filteredItems[selectedIndex];
+      if (!selectedItem) {
+        return;
+      }
+
+      const selectedItemIndex = resolveItemIndex(selectedItem);
+
+      previewImage.src = selectedItem.image.full || selectedItem.image.src;
+      previewImage.srcset = selectedItem.image.fullSrcSet || selectedItem.image.srcSet || "";
+      previewImage.sizes = "(max-width: 900px) 100vw, 72vw";
+      previewImage.alt = selectedItem.alt;
+      previewImage.style.objectPosition = selectedItem.image.position;
+      previewImage.style.objectFit = "contain";
+
+      kicker.textContent = selectedItem.category || "Portfolio";
+      title.textContent = selectedItem.title || "Frame";
+      description.textContent = selectedItem.location || selectedItem.description || "";
+      count.textContent = `${selectedIndex + 1} / ${filteredItems.length}`;
+
+      previewButton.setAttribute("aria-label", `Open ${selectedItem.title} in full screen`);
+      previewButton.onclick = () => {
+        openLightbox(selectedItemIndex >= 0 ? selectedItemIndex : 0);
+      };
+
+      thumbButtons.forEach((button, index) => {
+        const isActive = index === selectedIndex;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
+
+      const disableNav = filteredItems.length < 2;
+      prevButton.disabled = disableNav;
+      nextButton.disabled = disableNav;
+    };
+
+    prevButton.addEventListener("click", () => {
+      selectedIndex = (selectedIndex - 1 + filteredItems.length) % filteredItems.length;
+      updateSelected();
+    });
+
+    nextButton.addEventListener("click", () => {
+      selectedIndex = (selectedIndex + 1) % filteredItems.length;
+      updateSelected();
+    });
+
+    wrapper.append(stage, thumbs);
+    gridElement.append(wrapper);
+    updateSelected();
+    onRendered?.([wrapper, stage, ...thumbButtons]);
+  };
+
   const updateLoadMoreVisibility = () => {
+    if (hasFolderOverview() || !isPaginatedView(currentView)) {
+      loadMoreControls.hidden = true;
+      loadMoreButton.hidden = true;
+      return;
+    }
+
     const remainingCount = filteredItems.length - visibleItemCount;
     const shouldShow = remainingCount > 0;
     loadMoreControls.hidden = !shouldShow;
@@ -328,14 +675,29 @@ export const initPortfolio = ({
 
   const renderGrid = (emitFilterChange = true) => {
     gridElement.innerHTML = "";
+    applyViewMode();
+    renderBreadcrumb();
+    renderViewControls();
+    renderControlVisibility();
 
     filteredItems =
       currentFilter === "All"
         ? items
         : items.filter((item) => item.tags.includes(currentFilter) || item.category === currentFilter);
 
-    visibleItemCount = Math.min(filteredItems.length, safeInitialVisibleItems);
-    appendCards(0, visibleItemCount);
+    if (hasFolderOverview()) {
+      visibleItemCount = renderFolderGrid();
+    } else if (currentView === VIEW_MODE_EVENT) {
+      visibleItemCount = filteredItems.length;
+      renderEventGroups();
+    } else if (currentView === VIEW_MODE_FILMSTRIP) {
+      visibleItemCount = filteredItems.length;
+      renderFilmstrip();
+    } else {
+      visibleItemCount = Math.min(filteredItems.length, safeInitialVisibleItems);
+      appendCards(0, visibleItemCount);
+    }
+
     updateLoadMoreVisibility();
     updateStatus();
     emitVisibleCountChange();
@@ -350,6 +712,10 @@ export const initPortfolio = ({
   };
 
   loadMoreButton.addEventListener("click", () => {
+    if (!isPaginatedView(currentView)) {
+      return;
+    }
+
     const previousVisibleCount = visibleItemCount;
     const nextVisibleItemCount = Math.min(filteredItems.length, visibleItemCount + safeLoadMoreStep);
     appendCards(visibleItemCount, nextVisibleItemCount);
@@ -364,9 +730,19 @@ export const initPortfolio = ({
     });
   });
 
-  [cardViewButton, sheetViewButton].forEach((button) => {
+  backToFoldersButton.addEventListener("click", () => {
+    currentFilter = "All";
+    syncStateToUrl({ filter: currentFilter, view: currentView });
+    renderFilters();
+    renderControlVisibility();
+    renderGrid();
+  });
+
+  viewButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      const nextView = button.dataset.viewMode === VIEW_MODE_SHEET ? VIEW_MODE_SHEET : VIEW_MODE_CARDS;
+      const requestedView = String(button.dataset.viewMode || "");
+      const nextView = VIEW_MODE_SET.has(requestedView) ? requestedView : VIEW_MODE_CARDS;
+
       if (nextView === currentView) {
         return;
       }
@@ -375,6 +751,7 @@ export const initPortfolio = ({
       renderViewControls();
       applyViewMode();
       syncStateToUrl({ filter: currentFilter, view: currentView });
+      renderGrid(false);
       onViewChange?.({
         view: currentView,
       });
@@ -383,6 +760,8 @@ export const initPortfolio = ({
 
   renderViewControls();
   applyViewMode();
+  renderBreadcrumb();
+  renderControlVisibility();
   syncStateToUrl({ filter: currentFilter, view: currentView });
   renderFilters();
   renderGrid(false);
