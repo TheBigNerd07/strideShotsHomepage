@@ -298,7 +298,7 @@ export const getSiteContent = async () => {
   const fallbackPortfolioItems = normalizePortfolioItems(rawSiteContent.portfolioItems, imageCdnBaseUrl);
   const instagramUrl = rawSiteContent.instagramUrl || "https://ig.strideshots.com";
   const galleriesUrl = rawSiteContent.galleriesUrl || "https://gallery.strideshots.com";
-  const portfolioApiEndpoint = rawSiteContent.portfolioApiEndpoint || DEFAULT_PORTFOLIO_API_ENDPOINT;
+  const portfolioApiEndpoint = rawSiteContent.portfolioApiEndpoint ?? DEFAULT_PORTFOLIO_API_ENDPOINT;
 
   const autoPortfolioResponse = await fetchAutoPortfolio(portfolioApiEndpoint);
   const autoPortfolioPayload = autoPortfolioResponse.payload;

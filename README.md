@@ -72,7 +72,7 @@ python3 -m http.server 4173
 
 Then open `http://localhost:4173`.
 
-Note: automatic portfolio discovery (`/api/portfolio`) requires the backend API running. For full behavior, use Docker Compose.
+Note: the current photo portfolio is driven by `content/site-content.js` and loads photo files from `https://assets.strideshots.com`. Backend automatic discovery is still available for local asset workflows, but it is disabled by default through `portfolioApiEndpoint: ""`.
 
 ## Docker
 
@@ -174,29 +174,26 @@ Inquiry submissions are always logged to admin storage, then forwarded to config
 
 ## Portfolio Rotation Workflow
 
-1. Drop any image files into `assets/photos/...` (any subfolder) or `assets/graphics/...`.
-2. Regenerate card thumbnails:
+1. Upload the photo file to `https://assets.strideshots.com`.
+2. Add or replace the matching filename in `content/site-content.js`.
+3. Refresh the portfolio page.
+
+Graphics are still stored locally. To rotate graphics, drop files into `assets/graphics/...` and regenerate thumbnails:
 
 ```bash
 ./scripts/generate-thumbnails.sh
 ```
 
-3. Refresh the portfolio page.
-4. New files appear automatically with category filters generated from folder structure.
-5. Card metadata displays each file's date (from filesystem modified time), not the raw filename.
-
-Automatic discovery uses the backend `/api/portfolio` endpoint. `content/site-content.js` remains as a fallback source and for curated hero/brand content.
+Automatic discovery uses the backend `/api/portfolio` endpoint when `portfolioApiEndpoint` is set. Keep it disabled while photos live only on the external asset server, otherwise the backend will only discover files present in the local `assets` directory.
 
 Thumbnail behavior:
-- portfolio cards prefer `assets/photo-thumbs/...` and `assets/graphics-thumbs/...` when available
-- lightbox view always uses full-size originals from `assets/photos/...` and `assets/graphics/...`
+- photo portfolio cards and lightbox images use `https://assets.strideshots.com/<filename>`
+- graphics cards prefer `assets/graphics-thumbs/...` when available
+- graphics lightbox images use full-size originals from `assets/graphics/...`
 
 ## CDN-Ready Images
 
-When you move local photo assets to a CDN:
-1. Keep local-style paths in each `type: "local"` entry (for example `assets/photos/running/frame-1400.webp`).
-2. Set `imageCdnBaseUrl` in `content/site-content.js` (for example `https://cdn.strideshots.com`).
-3. Frontend resolves local `src`, `srcSet`, and `full` paths against that base automatically.
+Photos are already CDN-ready. `trackPhoto(...)` and `xcPhoto(...)` build URLs with `PHOTO_ASSET_BASE_URL` in `content/site-content.js`, currently `https://assets.strideshots.com`.
 
 ## Runtime Endpoint Settings
 

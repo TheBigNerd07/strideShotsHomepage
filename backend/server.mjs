@@ -91,6 +91,14 @@ const formatAssetDate = (value) => {
   }).format(date);
 };
 
+const formatAssetIsoDate = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return date.toISOString();
+};
+
 const makePortfolioId = (prefix, sourcePath) =>
   `${prefix}-${sourcePath.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
@@ -248,6 +256,7 @@ const buildPortfolioPayload = async () => {
       const src = toPublicAssetPath(file.absolutePath);
       const thumb = photoThumbByRelativePath.get(relFromPhotos) || "";
       const dateLabel = formatAssetDate(file.mtimeMs);
+      const fileDate = formatAssetIsoDate(file.mtimeMs);
       if (!src) {
         return null;
       }
@@ -259,6 +268,8 @@ const buildPortfolioPayload = async () => {
         tags: [category],
         location: dateLabel,
         description: `File date: ${dateLabel}`,
+        fileDate,
+        fileDateMs: file.mtimeMs,
         alt: `${category} sports photo`,
         layout: layoutForPhotoIndex(index),
         image: {
@@ -284,6 +295,7 @@ const buildPortfolioPayload = async () => {
       const relStem = relFromGraphics.replace(/\.[^.]+$/, "");
       const thumb = graphicThumbByStem.get(relStem) || "";
       const dateLabel = formatAssetDate(file.mtimeMs);
+      const fileDate = formatAssetIsoDate(file.mtimeMs);
       if (!src) {
         return null;
       }
@@ -295,6 +307,8 @@ const buildPortfolioPayload = async () => {
         tags: ["Graphics"],
         location: dateLabel,
         description: `File date: ${dateLabel}`,
+        fileDate,
+        fileDateMs: file.mtimeMs,
         alt: "Stride Shots sports graphic",
         layout: index % 3 === 0 ? "card-tall" : "card-standard",
         image: {

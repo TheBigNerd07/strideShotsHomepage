@@ -54,6 +54,16 @@ img {
   max-width: 100%;
 }
 
+.is-image-placeholder {
+  background:
+    linear-gradient(135deg, rgba(121, 183, 255, 0.18), rgba(13, 35, 74, 0.1)),
+    linear-gradient(180deg, rgba(8, 27, 60, 0.94), rgba(5, 16, 34, 0.98));
+}
+
+img.is-placeholder-image {
+  opacity: 0 !important;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -677,6 +687,7 @@ main > .page-hero + .section {
 
 .media-card {
   margin: 0;
+  position: relative;
   border-radius: var(--radius-xl);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);

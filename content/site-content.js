@@ -3,23 +3,25 @@
   Update this file when you rotate photos or change portfolio metadata.
 
   To swap a photo, replace the file name in `trackPhoto(...)` or `xcPhoto(...)`.
-  Keep all image paths relative to the project root.
+  Photos load from the external asset server so the repo does not need to carry
+  full-size race-day image binaries.
 */
 
-const localPhoto = (src, thumb, position = "50% 50%", sizes) => ({
+const PHOTO_ASSET_BASE_URL = "https://assets.strideshots.com";
+
+const assetServerPhoto = (fileName, position = "50% 50%", sizes) => ({
   type: "local",
-  src,
-  full: src,
-  thumb,
+  src: `${PHOTO_ASSET_BASE_URL}/${fileName}`,
+  full: `${PHOTO_ASSET_BASE_URL}/${fileName}`,
   position,
   ...(sizes ? { sizes } : {}),
 });
 
 const trackPhoto = (fileName, position = "50% 50%", sizes) =>
-  localPhoto(`assets/photos/Track/${fileName}`, `assets/photo-thumbs/Track/${fileName}`, position, sizes);
+  assetServerPhoto(fileName, position, sizes);
 
 const xcPhoto = (fileName, position = "50% 50%", sizes) =>
-  localPhoto(`assets/photos/XC/${fileName}`, `assets/photo-thumbs/XC/${fileName}`, position, sizes);
+  assetServerPhoto(fileName, position, sizes);
 
 const graphicAsset = (fileName, sizes) => ({
   type: "local",
@@ -250,7 +252,7 @@ export const siteContent = {
   galleriesUrl: "https://gallery.strideshots.com",
   turnstileSiteKey: "",
   inquiryApiEndpoint: "/api/inquiries",
-  portfolioApiEndpoint: "/api/portfolio",
+  portfolioApiEndpoint: "",
   analyticsEndpoint: "/api/events",
   analyticsEnabled: true,
   imageCdnBaseUrl: "",
